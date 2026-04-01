@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>哲学光谱导航器</title>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://unpkg.com/framer-motion@10.16.4/dist/framer-motion.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;600&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            'dark-bg': '#1a1a2e',
+            'dark-card': '#16213e',
+            'dark-border': '#0f3460',
+            'accent-purple': '#533483',
+            'accent-cyan': '#00fff5',
+            'accent-blue': '#4361ee',
+            'text-primary': '#e94560',
+            'text-secondary': '#eaeaea',
+          },
+          fontFamily: {
+            serif: ['Noto Serif SC', 'serif'],
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { background: #1a1a2e; color: #eaeaea; }
+    .spectrum-node { transition: all 0.3s ease-out; }
+    .spectrum-node:hover { transform: scale(1.1); }
+    .quote { font-family: 'Noto Serif SC', serif; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+    const { motion, AnimatePresence } = window.Motion;
+
+    // 数据
+    const thinkers = [
+      { id: 'xiang-biao', name: '项飙', nameOriginal: 'Xiang Biao', nationality: '中国', period: '当代', concepts: ['悬浮', '附近消失'], quote: '把自己作为方法，从个人经验出发去理解社会结构。', works: ['把自己作为方法'], spectrumStage: 2 },
+      { id: 'byung-chul-han', name: '韩秉哲', nameOriginal: 'Byung-Chul Han', nationality: '韩裔德国', period: '当代', concepts: ['倦怠社会', '成就强制'], quote: '功绩主体既是施暴者也是受害者，自我剥削比他人剥削更有效率。', works: ['倦怠社会'], spectrumStage: 2 },
+      { id: 'clara-mattei', name: 'Clara Mattei', nationality: '意大利', period: '当代', concepts: ['紧缩', '阶级工程'], quote: '紧缩政策是资本主义为了维护其制度合法性而精心设计的阶级工程。', works: ['The Capital Order'], spectrumStage: 3 },
+      { id: 'karl-polanyi', name: 'Karl Polanyi', nationality: '匈牙利', period: '1886-1964', concepts: ['双重运动', '虚假商品'], quote: '市场将土地、劳动力、货币变成虚拟商品，社会的自我保护机制产生双重运动。', works: ['The Great Transformation'], spectrumStage: 3 },
+      { id: 'hyman-minsky', name: 'Hyman Minsky', nationality: '美国', period: '1919-1996', concepts: ['金融不稳定假说'], quote: '稳定孕育不稳定，长期经济稳定导致风险偏好上升，最终引发危机。', works: ['Stabilizing an Unstable Economy'], spectrumStage: 3 },
+      { id: 'dostoevsky', name: '陀思妥耶夫斯基', nameOriginal: 'Fyodor Dostoevsky', nationality: '俄国', period: '1821-1881', concepts: ['地下室手记', '多余的人'], quote: '人有时宁愿选择荒谬的自由，也不愿接受理性的面包。', works: ['地下室手记'], spectrumStage: 4 },
+    ];
+
+    const phenomena = [
+      { id: 'anxiety', name: '焦虑', interpretations: [
+        { thinkerId: 'xiang-biao', interpretation: '焦虑源于"附近"的消失。当人们对周遭失去感知，只能依赖抽象概念指导生活时，就会产生普遍的焦虑。' },
+        { thinkerId: 'byung-chul-han', interpretation: '焦虑是新自由主义功绩主体的心理症状。当"你能做任何事"变成强制性命令，自我优化永无止境。' },
+        { thinkerId: 'clara-mattei', interpretation: '焦虑是资本主义维持其合法性的情感工具。通过制造持续的不安全感，紧缩政策让人们接受对福利国家的削减。' },
+        { thinkerId: 'karl-polanyi', interpretation: '焦虑是市场在侵蚀社会结构时的自然反应。当劳动力被当作商品对待，人的生存失去社会保护。' },
+        { thinkerId: 'hyman-minsky', interpretation: '焦虑反映了金融系统的不稳定性。在投机融资和庞氏融资占主导时，人们对未来的焦虑是对系统性风险的理性反应。' },
+        { thinkerId: 'dostoevsky', interpretation: '焦虑是意识到自由重负后的必然体验。当人被迫面对选择的无限可能性，而又缺乏确定性指引时。' },
+      ]},
+      { id: 'burnout', name: '倦怠', interpretations: [
+        { thinkerId: 'xiang-biao', interpretation: '倦怠是"悬浮"状态的终点。当人既不能扎根于本地，又无法真正流动到别处，长期处于悬置状态。' },
+        { thinkerId: 'byung-chul-han', interpretation: '倦怠是功绩社会的终极产物。"成就强制"永无止境，当自我剥削到达极限，就会产生深度倦怠。' },
+        { thinkerId: 'clara-mattei', interpretation: '倦怠是紧缩政策对劳动者身体的物质性伤害。长期过劳与资源匮乏，是资本主义从劳动者身上榨取剩余价值的体现。' },
+        { thinkerId: 'karl-polanyi', interpretation: '倦怠是市场试图将劳动力彻底商品化的结果。当人的生物性存在被强行纳入市场逻辑，身体的反抗以倦怠形式呈现。' },
+        { thinkerId: 'hyman-minsky', interpretation: '倦怠类似于金融系统的崩溃点。当个体过度杠杆化自己的时间和精力，最终必然走向"倦怠型破产"。' },
+        { thinkerId: 'dostoevsky', interpretation: '倦怠是现代人精神枯竭的表现。当理性计算取代激情与信仰，人变成了"多余的人"，倦怠便是灵魂的自我放弃。' },
+      ]},
+      { id: 'inner-friction', name: '内耗', interpretations: [
+        { thinkerId: 'xiang-biao', interpretation: '内耗是多重时间性的冲突。全球化时间、国家时间、地方时间、个人时间在个体身上碰撞，造成持续的心理摩擦。' },
+        { thinkerId: 'byung-chul-han', interpretation: '内耗是自我优化的内在冲突。当主体既是施暴者也是受害者，既是法官也是罪犯，内在的撕裂永不停息。' },
+        { thinkerId: 'clara-mattei', interpretation: '内耗是阶级矛盾的内化。当结构性不平等被个人化为"你不够努力"，个人开始内化并复制对自己的剥削。' },
+        { thinkerId: 'karl-polanyi', interpretation: '内耗是社会自我保护与市场扩张的拉锯战在个人身上的体现。人既是经济行动者，也是社会存在，两种逻辑相互对抗。' },
+        { thinkerId: 'hyman-minsky', interpretation: '内耗是金融系统矛盾在个体心理层面的映射。当对冲性融资退化为投机性融资，个体的内在稳定性也开始崩溃。' },
+        { thinkerId: 'dostoevsky', interpretation: '内耗是理性与意志的永恒战争。当人的理性告诉他应该怎么做，但意志却拒绝服从，内耗便成为存在的常态。' },
+      ]},
+      { id: 'procrastination', name: '拖延', interpretations: [
+        { thinkerId: 'xiang-biao', interpretation: '拖延是对"悬浮时间"的消极抵抗。当人们无法将行动与意义连接起来，拖延成为保持某种自主性的方式。' },
+        { thinkerId: 'byung-chul-han', interpretation: '拖延是对功绩强制的一种消极反抗。当"必须自我优化"的命令压倒一切，拖延是主体保留"我能不"的最后堡垒。' },
+        { thinkerId: 'clara-mattei', interpretation: '拖延是资本主义时间暴政的症状。当每一分钟都被要求产生价值，拖延成为窃取属于自己时间的方式。' },
+        { thinkerId: 'karl-polanyi', interpretation: '拖延是社会自我保护机制的微观形式。当市场逻辑试图渗透生活的每一个缝隙，拖延是划定私人领域边界的行为。' },
+        { thinkerId: 'hyman-minsky', interpretation: '拖延类似于金融系统中的流动性偏好。当未来的不确定性过高，延迟承诺是对冲风险的自然反应。' },
+        { thinkerId: 'dostoevsky', interpretation: '拖延是自由意志的扭曲表达。当人意识到理性规划是对自由的束缚，故意拖延成为证明自由存在的非理性行为。' },
+      ]},
+    ];
+
+    const spectrumStages = [
+      { stage: 1, title: '无意识', description: '还在系统不知裂缝', color: '#2d3748' },
+      { stage: 2, title: '直觉', description: '直觉到裂缝', color: '#4a5568' },
+      { stage: 3, title: '躯体化', description: '正在滑出', color: '#718096' },
+      { stage: 4, title: '承认真空', description: '已分化出去', color: '#a0aec0' },
+    ];
+
+    const timelineEvents = [
+      { year: 1944, thinkerId: 'karl-polanyi', title: 'The Great Transformation', description: 'Polanyi 提出"双重运动"理论，揭示市场与社会的永恒张力。' },
+      { year: 1975, thinkerId: 'hyman-minsky', title: '金融不稳定假说', description: 'Minsky 提出"稳定孕育不稳定"的悖论。' },
+      { year: 2022, thinkerId: 'clara-mattei', title: 'The Capital Order', description: 'Mattei 将紧缩政策追溯到一战后，揭示资本主义如何通过"有意识的紧缩"维护其合法性。' },
+    ];
+
+    // 组件
+    function ThinkerCard({ thinker, onClose }) {
+      return (
+        <motion.div 
+          initial={{ opacity: 0, y: 20 }} 
+          animate={{ opacity: 1, y: 0 }} 
+          exit={{ opacity: 0, y: -20 }}
+          className="bg-dark-card border border-dark-border rounded-lg p-6 mt-4"
+        >
+          <div className="flex justify-between items-start mb-4">
+            <div>
+              <h3 className="text-2xl font-bold text-text-primary">{thinker.name}</h3>
+              <p className="text-sm text-gray-400">{thinker.nameOriginal} · {thinker.nationality} · {thinker.period}</p>
+            </div>
+            <button onClick={onClose} className="text-gray-400 hover:text-white">✕</button>
+          </div>
+          <div className="flex flex-wrap gap-2 mb-4">
+            {thinker.concepts.map(c => (
+              <span key={c} className="px-3 py-1 bg-accent-purple/30 rounded-full text-sm">{c}</span>
+            ))}
+          </div>
+          <blockquote className="quote text-lg italic text-gray-300 mb-4 border-l-4 border-accent-cyan pl-4">
+            "{thinker.quote}"
+          </blockquote>
+          <p className="text-sm text-gray-500">代表作品：{thinker.works.join(', ')}</p>
+        </motion.div>
+      );
+    }
+
+    function Spectrum({ onSelectThinker }) {
+      const [activeStage, setActiveStage] = useState(null);
+      const stageThinkers = {
+        2: thinkers.filter(t => t.spectrumStage === 2),
+        3: thinkers.filter(t => t.spectrumStage === 3),
+        4: thinkers.filter(t => t.spectrumStage === 4),
+      };
+
+      return (
+        <div className="py-8">
+          <h2 className="text-3xl font-bold text-center mb-12">内耗光谱</h2>
+          <div className="flex flex-col md:flex-row justify-between items-stretch gap-4 max-w-4xl mx-auto">
+            {spectrumStages.map((stage, idx) => (
+              <motion.div 
+                key={stage.stage}
+                className="flex-1 cursor-pointer"
+                whileHover={{ scale: 1.02 }}
+                onClick={() => setActiveStage(activeStage === stage.stage ? null : stage.stage)}
+              >
+                <div className={`spectrum-node p-6 rounded-lg border-2 text-center h-full ${
+                  activeStage === stage.stage ? 'border-accent-cyan bg-dark-card' : 'border-dark-border'
+                }`} style={{ backgroundColor: activeStage === stage.stage ? stage.color + '40' : 'transparent' }}>
+                  <div className="w-12 h-12 mx-auto rounded-full mb-3 flex items-center justify-center text-xl font-bold" style={{ backgroundColor: stage.color }}>
+                    {stage.stage}
+                  </div>
+                  <h3 className="text-xl font-bold mb-2">{stage.title}</h3>
+                  <p className="text-sm text-gray-400">{stage.description}</p>
+                </div>
+                
+                <AnimatePresence>
+                  {activeStage === stage.stage && stageThinkers[stage.stage] && (
+                    <motion.div 
+                      initial={{ opacity: 0, height: 0 }} 
+                      animate={{ opacity: 1, height: 'auto' }} 
+                      exit={{ opacity: 0, height: 0 }}
+                      className="mt-4 space-y-2"
+                    >
+                      {stageThinkers[stage.stage].map(thinker => (
+                        <div 
+                          key={thinker.id} 
+                          className="p-3 bg-dark-card rounded cursor-pointer hover:bg-accent-purple/30 transition-colors"
+                          onClick={(e) => { e.stopPropagation(); onSelectThinker(thinker); }}
+                        >
+                          <p className="font-semibold">{thinker.name}</p>
+                          <p className="text-xs text-gray-400">{thinker.concepts.join(', ')}</p>
+                        </div>
+                      ))}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </motion.div>
+            ))}
+          </div>
+        </div>
+      );
+    }
+
+    function Comparator() {
+      const [activePhenomenon, setActivePhenomenon] = useState(phenomena[0]);
+      
+      return (
+        <div className="py-8">
+          <h2 className="text-3xl font-bold text-center mb-8">多框架对比器</h2>
+          <div className="flex flex-wrap justify-center gap-2 mb-8">
+            {phenomena.map(p => (
+              <button
+                key={p.id}
+                onClick={() => setActivePhenomenon(p)}
+                className={`px-4 py-2 rounded-full transition-colors ${
+                  activePhenomenon.id === p.id ? 'bg-accent-cyan text-dark-bg' : 'bg-dark-card text-gray-300 hover:bg-accent-purple/30'
+                }`}
+              >
+                {p.name}
+              </button>
+            ))}
+          </div>
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4 max-w-6xl mx-auto">
+            {activePhenomenon.interpretations.map(interp => {
+              const thinker = thinkers.find(t => t.id === interp.thinkerId);
+              return (
+                <motion.div 
+                  key={interp.thinkerId}
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  className="bg-dark-card border border-dark-border rounded-lg p-4"
+                >
+                  <h4 className="font-bold text-accent-cyan mb-2">{thinker.name}</h4>
+                  <p className="text-sm text-gray-300 leading-relaxed">{interp.interpretation}</p>
+                </motion.div>
+              );
+            })}
+          </div>
+        </div>
+      );
+    }
+
+    function IntuitionCapture() {
+      const [intuitions, setIntuitions] = useState(() => {
+        const saved = localStorage.getItem('intuitions');
+        return saved ? JSON.parse(saved) : [];
+      });
+      const [input, setInput] = useState('');
+
+      useEffect(() => {
+        localStorage.setItem('intuitions', JSON.stringify(intuitions));
+      }, [intuitions]);
+
+      const addIntuition = () => {
+        if (!input.trim()) return;
+        setIntuitions([{ id: Date.now(), content: input, createdAt: new Date().toISOString() }, ...intuitions]);
+        setInput('');
+      };
+
+      const deleteIntuition = (id) => {
+        setIntuitions(intuitions.filter(i => i.id !== id));
+      };
+
+      return (
+        <div className="py-8">
+          <h2 className="text-3xl font-bold text-center mb-8">直觉捕捉器</h2>
+          <div className="max-w-2xl mx-auto">
+            <div className="bg-dark-card rounded-lg p-4 mb-4">
+              <textarea
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder="描述你当前的感受..."
+                className="w-full bg-dark-bg border border-dark-border rounded p-3 text-gray-300 placeholder-gray-500 resize-none h-24"
+              />
+              <button 
+                onClick={addIntuition}
+                className="mt-2 px-4 py-2 bg-accent-purple hover:bg-accent-purple/80 rounded text-white transition-colors"
+              >
+                保存直觉
+              </button>
+            </div>
+            <div className="space-y-2">
+              {intuitions.length === 0 && (
+                <p className="text-center text-gray-500 py-8">还没有记录，写下你的第一个直觉...</p>
+              )}
+              {intuitions.map(intuition => (
+                <motion.div 
+                  key={intuition.id}
+                  initial={{ opacity: 0, x: -20 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  className="bg-dark-card rounded-lg p-4 flex justify-between items-start"
+                >
+                  <div>
+                    <p className="text-gray-300">{intuition.content}</p>
+                    <p className="text-xs text-gray-500 mt-1">{new Date(intuition.createdAt).toLocaleString()}</p>
+                  </div>
+                  <button 
+                    onClick={() => deleteIntuition(intuition.id)}
+                    className="text-gray-500 hover:text-red-400 ml-2"
+                  >
+                    ✕
+                  </button>
+                </motion.div>
+              ))}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    function Timeline() {
+      return (
+        <div className="py-8">
+          <h2 className="text-3xl font-bold text-center mb-8">思想史脉络</h2>
+          <div className="max-w-2xl mx-auto relative">
+            <div className="absolute left-4 top-0 bottom-0 w-0.5 bg-gradient-to-b from-accent-purple via-accent-blue to-accent-cyan"></div>
+            {timelineEvents.map((event, idx) => {
+              const thinker = thinkers.find(t => t.id === event.thinkerId);
+              return (
+                <motion.div 
+                  key={event.year}
+                  initial={{ opacity: 0, x: -30 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: idx * 0.1 }}
+                  className="relative pl-12 pb-8"
+                >
+                  <div className="absolute left-2 w-4 h-4 rounded-full bg-accent-cyan border-2 border-dark-bg"></div>
+                  <div className="bg-dark-card rounded-lg p-4 border border-dark-border">
+                    <div className="flex items-center gap-2 mb-2">
+                      <span className="text-2xl font-bold text-accent-cyan">{event.year}</span>
+                      <span className="text-lg font-semibold">{thinker.name}</span>
+                    </div>
+                    <h4 className="font-semibold text-gray-300 mb-1">{event.title}</h4>
+                    <p className="text-sm text-gray-400">{event.description}</p>
+                  </div>
+                </motion.div>
+              );
+            })}
+          </div>
+        </div>
+      );
+    }
+
+    function App() {
+      const [selectedThinker, setSelectedThinker] = useState(null);
+
+      return (
+        <div className="min-h-screen bg-dark-bg">
+          <nav className="border-b border-dark-border bg-dark-bg/80 backdrop-blur-sm sticky top-0 z-50">
+            <div className="max-w-6xl mx-auto px-4 py-4 flex justify-between items-center">
+              <div className="flex items-center gap-2">
+                <div className="w-8 h-8 rounded-full bg-gradient-to-br from-accent-purple to-accent-cyan flex items-center justify-center">
+                  <span className="text-white font-bold text-sm">P</span>
+                </div>
+                <h1 className="text-lg font-bold">Philosophy Spectrum</h1>
+              </div>
+              <a href="https://github.com" target="_blank" rel="noopener noreferrer" className="text-gray-400 hover:text-white">GitHub</a>
+            </div>
+          </nav>
+
+          <main className="max-w-6xl mx-auto px-4 py-8">
+            <section className="text-center py-12">
+              <h1 className="text-4xl md:text-5xl font-bold mb-4 bg-gradient-to-r from-accent-purple via-accent-blue to-accent-cyan bg-clip-text text-transparent">
+                内耗光谱导航器
+              </h1>
+              <p className="text-lg text-gray-400 max-w-2xl mx-auto">
+                从项飙到 Mattei，穿越不同思想框架理解当代精神困境。
+              </p>
+            </section>
+
+            <section className="border-t border-dark-border">
+              <Spectrum onSelectThinker={setSelectedThinker} />
+              <AnimatePresence>
+                {selectedThinker && (
+                  <ThinkerCard thinker={selectedThinker} onClose={() => setSelectedThinker(null)} />
+                )}
+              </AnimatePresence>
+            </section>
+
+            <section className="border-t border-dark-border">
+              <Comparator />
+            </section>
+
+            <section className="border-t border-dark-border">
+              <IntuitionCapture />
+            </section>
+
+            <section className="border-t border-dark-border">
+              <Timeline />
+            </section>
+          </main>
+
+          <footer className="border-t border-dark-border py-8 text-center text-gray-500 text-sm">
+            <p>哲学光谱导航器 — 个人研究工具</p>
+          </footer>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
